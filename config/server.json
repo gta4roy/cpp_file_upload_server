@@ -1,8 +1,8 @@
 {
   "notes": [
     "Relative paths are resolved from the project root: the parent of the directory that contains this file when that directory is named config.",
-    "Do not put the encryption key in this file. Export the environment variable named by encryption.keyEnvironmentVariable.",
-    "The HTTP routes are wired to the OpenAPI contract. File storage, SQLite metadata, and AES-256-GCM are left for a later implementation."
+    "Do not put the encryption key in this file. Export FILE_SERVER_ENCRYPTION_KEY as 64 hex characters (32 bytes) for AES-256-GCM.",
+    "Upload, list, delete, and download are implemented."
   ],
   "server": {
     "host": "0.0.0.0",

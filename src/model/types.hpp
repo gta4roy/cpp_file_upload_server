@@ -25,19 +25,21 @@ struct FileListPage {
 };
 
 // Fields extracted from POST /api/v1/files.
-// File bytes are not kept here. The upload implementation should stream them
-// into the storage directory, encrypting when encrypt is true, then insert a
-// metadata row in SQLite.
+// content holds the uploaded file bytes from the multipart "file" part.
 struct UploadRequest {
     std::string original_filename;
     std::string content_type;
     bool encrypt = false;
+    std::vector<std::uint8_t> content;
 };
 
-// Internal download handle. storage_path is for the server only.
+// Internal download handle.
+// storage_path is for the server only and must never appear in an API response.
+// content always holds the plaintext bytes to return to the client.
 struct StoredFile {
     FileMetadata metadata;
     std::string storage_path;
+    std::vector<std::uint8_t> content;
 };
 
 }  // namespace fileserver

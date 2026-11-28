@@ -21,6 +21,7 @@ cmake --build "$ROOT/build" --parallel
 
 echo
 echo "Built ${ROOT}/build/file_upload_server"
+echo "Tests:      ./run_tests.sh"
 echo "Foreground: ./run.sh"
 echo "Background: ./start_server.sh"
 echo "Stop:       ./stop_server.sh"

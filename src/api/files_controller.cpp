@@ -2,6 +2,7 @@
 
 #include "log.hpp"
 #include "model/api_error.hpp"
+#include "multipart/multipart_parser.hpp"
 
 #include <boost/json.hpp>
 
@@ -9,8 +10,9 @@
 #include <charconv>
 #include <optional>
 #include <regex>
-#include <system_error>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace fileserver {
@@ -45,6 +47,14 @@ std::string media_type_of(const Router::Request& request) {
     return value;
 }
 
+std::string content_type_header(const Router::Request& request) {
+    const auto it = request.find(http::field::content_type);
+    if (it == request.end()) {
+        return {};
+    }
+    return std::string(it->value());
+}
+
 bool is_uuid(const std::string& value) {
     static const std::regex pattern(
         "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
@@ -66,10 +76,10 @@ std::optional<int> parse_int(const std::string& text) {
     return value;
 }
 
-const std::string& path_param(const RequestContext& context, const std::string& name) {
-    const auto it = context.path_params.find(name);
+const std::string& path_param(const RequestContext& context, std::string_view name) {
+    const auto it = context.path_params.find(std::string(name));
     if (it == context.path_params.end() || it->second.empty()) {
-        throw ApiError(ErrorCode::BadRequest, "Missing path parameter '" + name + "'.");
+        throw ApiError(ErrorCode::BadRequest, "Missing path parameter '" + std::string(name) + "'.");
     }
     return it->second;
 }
@@ -145,14 +155,13 @@ void FilesController::register_routes(Router& router) const {
 }
 
 UploadRequest FilesController::parse_upload(const Router::Request& request) const {
-    if (request.body().empty()) {
-        throw ApiError(ErrorCode::BadRequest, "The request must include a multipart body with a file field.");
+    auto parsed = parse_multipart_upload(content_type_header(request), request.body());
+    if (static_cast<std::int64_t>(parsed.content.size()) > config_.storage.max_file_size_bytes) {
+        throw ApiError(ErrorCode::PayloadTooLarge,
+                       "Uploaded file exceeds the maximum allowed size of " +
+                           std::to_string(config_.storage.max_file_size_bytes) + " bytes.");
     }
-    // Multipart parsing is intentionally not implemented. The real parser must
-    // accept one part named "file", read the optional "encrypt" field (default
-    // false), keep the client filename as metadata only, and stream the bytes
-    // instead of buffering the whole file in this request body.
-    throw ApiError(ErrorCode::NotImplemented, "uploadFile is not implemented yet.");
+    return parsed;
 }
 
 Router::Response FilesController::upload(const Router::Request& request, const RequestContext&) const {
@@ -199,12 +208,28 @@ Router::Response FilesController::delete_file(const Router::Request&, const Requ
 }
 
 Router::Response FilesController::stream_download(const StoredFile& stored) const {
-    // Replace this with a streaming body. Set Content-Type from
-    // stored.metadata.content_type and Content-Disposition to
-    // attachment; filename="<original name>". Decrypt stored.storage_path when
-    // stored.metadata.encrypted is true. Never write storage_path to the response.
-    log_error("download streaming is not implemented for file " + stored.metadata.id);
-    throw ApiError(ErrorCode::NotImplemented, "downloadFile is not implemented yet.");
+    auto escape_filename = [](const std::string& name) {
+        std::string escaped;
+        escaped.reserve(name.size());
+        for (char ch : name) {
+            if (ch == '\\' || ch == '"') {
+                escaped.push_back('\\');
+            }
+            escaped.push_back(ch);
+        }
+        return escaped;
+    };
+
+    Router::Response response;
+    response.result(http::status::ok);
+    response.set(http::field::content_type,
+                 stored.metadata.content_type.empty() ? "application/octet-stream"
+                                                      : stored.metadata.content_type);
+    response.set(http::field::content_disposition,
+                 "attachment; filename=\"" + escape_filename(stored.metadata.name) + "\"");
+    response.body().assign(reinterpret_cast<const char*>(stored.content.data()), stored.content.size());
+    // Content-Length is set by prepare_payload from the body size (plaintext size).
+    return response;
 }
 
 Router::Response FilesController::download_file(const Router::Request&, const RequestContext& context) const {

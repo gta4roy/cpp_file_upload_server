@@ -22,15 +22,19 @@ run_root() {
 install_toolchain() {
   if command -v apt-get >/dev/null 2>&1; then
     run_root apt-get update
-    run_root apt-get install -y build-essential cmake ca-certificates curl
+    run_root apt-get install -y build-essential cmake ca-certificates curl \
+      libsqlite3-dev libssl-dev
   elif command -v dnf >/dev/null 2>&1; then
-    run_root dnf install -y gcc-c++ cmake ca-certificates curl tar gzip which
+    run_root dnf install -y gcc-c++ cmake ca-certificates curl tar gzip which \
+      sqlite-devel openssl-devel
   elif command -v yum >/dev/null 2>&1; then
-    run_root yum install -y gcc-c++ cmake ca-certificates curl tar gzip which
+    run_root yum install -y gcc-c++ cmake ca-certificates curl tar gzip which \
+      sqlite-devel openssl-devel
   elif command -v pacman >/dev/null 2>&1; then
-    run_root pacman -Sy --noconfirm base-devel cmake ca-certificates curl
+    run_root pacman -Sy --noconfirm base-devel cmake ca-certificates curl sqlite openssl
   elif command -v zypper >/dev/null 2>&1; then
-    run_root zypper install -y gcc-c++ cmake ca-certificates curl tar gzip
+    run_root zypper install -y gcc-c++ cmake ca-certificates curl tar gzip \
+      sqlite3-devel libopenssl-devel
   else
     echo "Install g++ with C++20 support and CMake 3.20 or newer, then run ./setup.sh again." >&2
     exit 1

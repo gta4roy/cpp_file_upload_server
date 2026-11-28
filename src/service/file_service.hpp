@@ -15,9 +15,9 @@ namespace fileserver {
 // upload stores one file and returns public metadata.
 // list_files applies limit and offset and sets total to the full file count.
 // delete_file removes the stored bytes and the metadata row together.
-// download_file locates the file. The HTTP layer streams the bytes and
-// decrypts them when metadata.encrypted is true. storage_path must never be
-// placed in a response.
+// download_file locates the file and returns plaintext content ready to send.
+// Encrypted files are decrypted here. storage_path must never be placed in a
+// response.
 class FileService {
 public:
     FileService() = default;
@@ -32,9 +32,8 @@ public:
     virtual StoredFile download_file(std::string_view file_id) = 0;
 };
 
-// Replace the body of this function with the SQLite / filesystem / AES-256-GCM
-// implementation. config carries the storage directory, database path, and the
-// name of the environment variable that holds the encryption key.
+// Builds the SQLite / filesystem / AES-256-GCM backed service.
+// Encryption key is read from the environment variable named in config.
 std::unique_ptr<FileService> make_file_service(const AppConfig& config);
 
 }  // namespace fileserver
