@@ -1,0 +1,49 @@
+File Upload Server — Deploy Bundle
+==================================
+
+Contents
+--------
+  bin/file_upload_server     Compiled server binary
+  config/server.json         Runtime configuration
+  run.sh                     Foreground start
+  start_server.sh            Background start
+  stop_server.sh             Stop background process
+  scripts/check_runtime.sh   Verify shared libraries
+  scripts/install_runtime_deps.sh
+                             Install Ubuntu C/C++ runtime packages
+
+Runtime libraries
+-----------------
+Boost, SQLite, and OpenSSL are linked into the binary (static).
+You do NOT need to install libboost, libsqlite3, or libssl on the host.
+
+The binary only needs the Ubuntu C/C++ runtime:
+  - libc6
+  - libstdc++6
+  - libgcc-s1
+
+These are present on a normal Ubuntu desktop/server install.
+If anything is missing:
+
+  sudo ./scripts/install_runtime_deps.sh
+
+This build expects Ubuntu 24.04+ (glibc >= 2.38). On older Ubuntu releases,
+rebuild the binary on that host instead of copying this bundle.
+
+Quick start (Ubuntu host)
+-------------------------
+  1. Extract the archive and cd into the directory.
+  2. sudo ./scripts/install_runtime_deps.sh   # if needed
+  3. Edit config/server.json if required.
+  4. Optional encryption key (64 hex chars / 32 bytes):
+       export FILE_SERVER_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+  5. Start:
+       ./start_server.sh      # background
+       ./run.sh               # foreground
+  6. Stop:
+       ./stop_server.sh
+
+Default listen address: 0.0.0.0:8080
+Storage: ./data/files
+Metadata DB: ./data/metadata.db
+Logs: ./logs/server.log
